@@ -231,6 +231,17 @@ def _omml(tex):
         for k, ch in enumerate(list(e) if e is not None else []):
             parent.insert(i + k, ch)
         parent.remove(b)
+    # 平方根（m:rad）には m:radPr と m:deg が必須．無いと Word が開けない
+    for rad in el.iter(M + "rad"):
+        if rad.find(M + "radPr") is None:
+            deg = rad.find(M + "deg")
+            pr = etree.Element(M + "radPr")
+            if deg is None or len(deg) == 0:
+                dh = etree.SubElement(pr, M + "degHide")
+                dh.set(M + "val", "1")
+            rad.insert(0, pr)
+            if deg is None:
+                rad.insert(1, etree.Element(M + "deg"))
     return el
     return parse_xml(f'<w:p xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
                      f'xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math">{om}</w:p>')[0]

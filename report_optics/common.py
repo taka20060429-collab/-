@@ -86,21 +86,43 @@ def font(run, latin=LATIN, ea=BODY, size=None, bold=False):
 
 
 _MK = re.compile(r"(_\{[^}]*\}|\^\{[^}]*\})")
+ITALIC = [False]   # True にすると *E* のように * で囲んだ文字を斜体（物理量）にする
+_IT = re.compile(r"(\*[^*\s][^*]*?\*)")
 
 
-def add_text(p, text, latin=LATIN, ea=BODY, size=None, bold=False):
-    """_{..} を下付き，^{..} を上付きの文字として書き込む。"""
+def add_text(p, text, latin=LATIN, ea=BODY, size=None, bold=False, italic=False):
+    """_{..} を下付き，^{..} を上付きの文字として書き込む（ITALIC が True なら *x* を斜体に）。"""
+    if ITALIC[0] and not italic and "*" in text:
+        for part in _IT.split(text):
+            if part.startswith("*") and part.endswith("*") and len(part) > 2:
+                add_text(p, part[1:-1], latin, ea, size, bold, italic=True)
+            elif "*" in part:
+                _plain(p, part, latin, ea, size, bold)
+            elif part:
+                add_text(p, part, latin, ea, size, bold)
+        return
     for tok in _MK.split(text):
         if not tok:
             continue
         if tok[:2] in ("_{", "^{"):
             r = p.add_run(tok[2:-1])
             font(r, latin, ea, size, bold)
+            r.font.italic = italic or None
             if tok[0] == "_":
                 r.font.subscript = True
             else:
                 r.font.superscript = True
         else:
+            r = p.add_run(tok)
+            font(r, latin, ea, size, bold)
+            if italic:
+                r.font.italic = True
+
+
+def _plain(p, text, latin, ea, size, bold):
+    """* を含むが斜体指定ではない文字列（全角記号の * など）はそのまま書く。"""
+    for tok in _MK.split(text):
+        if tok:
             font(p.add_run(tok), latin, ea, size, bold)
 
 

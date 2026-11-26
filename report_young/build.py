@@ -105,12 +105,12 @@ def ch_load():
     ch = black_axes(C.base_chart("分銅の質量 [kg]", "尺度の読み [mm]", h=9))
     s1 = Series(Reference(ws, min_col=2, min_row=2, max_row=7), Reference(ws, min_col=1, min_row=2, max_row=7),
                 title="荷重増加")
-    s1.marker = Marker(symbol="circle", size=10,
-                       spPr=GraphicalProperties(noFill=True, ln=LineProperties(solidFill="000000", w=15875)))
+    s1.marker = Marker(symbol="x", size=10,
+                       spPr=GraphicalProperties(solidFill="000000", ln=LineProperties(solidFill="000000", w=15875)))
     C.line(s1, none=True)
     s2 = Series(Reference(ws, min_col=3, min_row=2, max_row=7), Reference(ws, min_col=1, min_row=2, max_row=7),
                 title="荷重減少")
-    s2.marker = C.marker("square", 5, "000000")
+    s2.marker = C.marker("circle", 5, "000000")
     C.line(s2, none=True)
     ch.series.append(s1)
     ch.series.append(s2)
@@ -263,7 +263,7 @@ table("尺度の読み", tA3, ["番号", "分銅 [kg]", "荷重増加 [mm]", "�
        enumerate(zip(KG, XUP, XDN, XAV))], [16, 24, 30, 30, 26])
 heading("④　荷重と尺度の読みの関係", 3)
 fA4 = nxt("fig")
-body(f"分銅の質量と尺度の読みの関係を図{fA4}に示す．荷重増加を白抜きの丸，荷重減少を黒い四角で表した．")
+body(f"分銅の質量と尺度の読みの関係を図{fA4}に示す．荷重増加を×印，荷重減少を黒丸で表した（同じ位置に重なっても両方が見えるように，形と大きさを変えた）．")
 C.chart_figure(ch_load(), "分銅の質量と尺度の読みの関係", fA4, 120)
 body(f"図{fA4}より，尺度の読みは分銅の質量に比例して増え，荷重増加と荷重減少の点はほぼ重なった（差は最大 0.2 mm）．"
      f"最小二乗法で直線を当てはめると，傾きは{kfit:.2f} mm/kg，決定係数は R²＝{R2_T:.4f} であり，荷重とたわみの"
@@ -532,12 +532,12 @@ def ch_load_ws(ws):
     ch = black_axes(C.base_chart("分銅の質量 [kg]", "尺度の読み [mm]", h=9))
     s1 = Series(Reference(ws, min_col=3, min_row=11, max_row=16), Reference(ws, min_col=2, min_row=11, max_row=16),
                 title="荷重増加")
-    s1.marker = Marker(symbol="circle", size=10,
-                       spPr=GraphicalProperties(noFill=True, ln=LineProperties(solidFill="000000", w=15875)))
+    s1.marker = Marker(symbol="x", size=10,
+                       spPr=GraphicalProperties(solidFill="000000", ln=LineProperties(solidFill="000000", w=15875)))
     C.line(s1, none=True)
     s2 = Series(Reference(ws, min_col=4, min_row=11, max_row=16), Reference(ws, min_col=2, min_row=11, max_row=16),
                 title="荷重減少")
-    s2.marker = C.marker("square", 5, "000000")
+    s2.marker = C.marker("circle", 5, "000000")
     C.line(s2, none=True)
     ch.series.append(s1)
     ch.series.append(s2)

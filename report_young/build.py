@@ -471,3 +471,96 @@ os.rmdir(tmp)
 print("saved", out)
 print("E_T", E_T, E_T_kgw, "x", x_m, DIFF, "k", kfit, R2_T)
 print("res", FR_PRED, FR, VMAX, E_R, F1, F2, DF, Q, DELTA, REL)
+
+
+# ================================================================ 提出・確認用の Excel（データ・計算式・グラフ）
+def workbook(path):
+    import io
+    from openpyxl import Workbook
+    from openpyxl.styles import Font
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "たわみ法"
+    ws.append(["番号", "厚さ d [mm]", "幅 b [mm]"])
+    for i, (d, b) in enumerate(zip(Dd, Db)):
+        ws.append([i + 1, d, b])
+    ws.append(["平均", "=AVERAGE(B2:B6)", "=AVERAGE(C2:C6)"])
+    ws["E1"], ws["F1"] = "量", "値"
+    for i, (k, v) in enumerate([("a [m]", A_), ("D [m]", D_), ("l [m]", L_), ("P [N]", "=0.6*9.8")]):
+        ws[f"E{i + 2}"], ws[f"F{i + 2}"] = k, v
+    ws["A10"], ws["B10"], ws["C10"], ws["D10"], ws["E10"] = "番号", "分銅 [kg]", "荷重増加 [mm]", "荷重減少 [mm]", "平均 [mm]"
+    for i, (k, u, d) in enumerate(zip(KG, XUP, XDN)):
+        r = 11 + i
+        ws[f"A{r}"], ws[f"B{r}"], ws[f"C{r}"], ws[f"D{r}"], ws[f"E{r}"] = i + 1, k, u, d, f"=AVERAGE(C{r}:D{r})"
+    ws["G10"], ws["H10"] = "組", "変化 [mm]"
+    for i in range(3):
+        ws[f"G{11 + i}"], ws[f"H{11 + i}"] = f"|({i + 4})-({i + 1})|", f"=ABS(E{14 + i}-E{11 + i})"
+    ws["G14"], ws["H14"] = "平均 x [mm]", "=AVERAGE(H11:H13)"
+    ws["G16"], ws["H16"] = "E [N/m^2]", "=3*(2*F3+F2)*F4^2*F5/(2*(B7*1E-3)^3*(C7*1E-3)*(H14*1E-3))"
+    ws["G17"], ws["H17"] = "E [kgw/mm^2]", "=H16/9.8/1E6"
+    ch = ch_load_ws(ws)
+    ws.add_chart(ch, "J2")
+    r2 = wb.create_sheet("共振法")
+    r2.append(["番号", "厚さ a [mm]"])
+    for i, v in enumerate(Ra):
+        r2.append([i + 1, v])
+    r2.append(["平均", "=AVERAGE(B2:B6)"])
+    for i, (k, v) in enumerate([("l [mm]", Rl), ("ρ [kg/m^3]", RHO), ("m", M_MODE), ("E（理科年表）[N/m^2]", E_REF)]):
+        r2[f"D{i + 2}"], r2[f"E{i + 2}"] = k, v
+    r2["D7"], r2["E7"] = "fr 予測値 [Hz]", "=1/(2*SQRT(3))*(B7*1E-3)/(E2*1E-3)^2*E4^2/(2*PI())*SQRT(E5/E3)"
+    r2["D8"], r2["E8"] = "fr 実測値 [Hz]", f"=INDEX(H2:H{1 + len(FREQ)},MATCH(MAX(I2:I{1 + len(FREQ)}),I2:I{1 + len(FREQ)},0))"
+    r2["D9"], r2["E9"] = "E 実測 [N/m^2]", "=E3*(2*SQRT(3)*2*PI()*E8*(E2*1E-3)^2/((B7*1E-3)*E4^2))^2"
+    r2["H1"], r2["I1"] = "周波数 f [Hz]", "電圧 V [mV]"
+    for i, (f_, v_) in enumerate(zip(FREQ, VOLT)):
+        r2[f"H{2 + i}"], r2[f"I{2 + i}"] = f_, v_
+    pi = PchipInterpolator(FREQ, VOLT)
+    r2["K1"], r2["L1"] = "f（曲線）", "V（曲線）"
+    for i, x in enumerate(np.linspace(FREQ[0], FREQ[-1], 251)):
+        r2[f"K{2 + i}"], r2[f"L{2 + i}"] = float(x), float(pi(x))
+    r2.add_chart(ch_res_ws(r2, len(FREQ)), "N2")
+    for s in (ws, r2):
+        for c in s[1]:
+            c.font = Font(bold=True)
+        for colname in "ABCDEFGHIKL":
+            s.column_dimensions[colname].width = 14
+    bio = io.BytesIO()
+    wb.save(bio)
+    open(path, "wb").write(C._patch_xlsx(bio.getvalue()))
+
+
+def ch_load_ws(ws):
+    ch = black_axes(C.base_chart("分銅の質量 [kg]", "尺度の読み [mm]", h=9))
+    s1 = Series(Reference(ws, min_col=3, min_row=11, max_row=16), Reference(ws, min_col=2, min_row=11, max_row=16),
+                title="荷重増加")
+    s1.marker = Marker(symbol="circle", size=10,
+                       spPr=GraphicalProperties(noFill=True, ln=LineProperties(solidFill="000000", w=15875)))
+    C.line(s1, none=True)
+    s2 = Series(Reference(ws, min_col=4, min_row=11, max_row=16), Reference(ws, min_col=2, min_row=11, max_row=16),
+                title="荷重減少")
+    s2.marker = C.marker("square", 5, "000000")
+    C.line(s2, none=True)
+    ch.series.append(s1)
+    ch.series.append(s2)
+    ch.x_axis.scaling.min, ch.x_axis.scaling.max, ch.x_axis.majorUnit = 0, 1.0, 0.2
+    ch.y_axis.scaling.min, ch.y_axis.scaling.max, ch.y_axis.majorUnit = 70, 105, 5
+    return ch
+
+
+def ch_res_ws(ws, n):
+    ch = black_axes(C.base_chart("周波数 f [Hz]", "出力電圧 V [mV]", h=10))
+    s0 = Series(Reference(ws, min_col=12, min_row=2, max_row=252), Reference(ws, min_col=11, min_row=2, max_row=252),
+                title="測定点を滑らかに結んだ曲線")
+    s0.marker = Marker(symbol="none")
+    C.line(s0, "000000", width=15875)
+    s1 = Series(Reference(ws, min_col=9, min_row=2, max_row=1 + n), Reference(ws, min_col=8, min_row=2, max_row=1 + n),
+                title="測定値")
+    s1.marker = C.marker("circle", 7, "000000")
+    C.line(s1, none=True)
+    ch.series.append(s0)
+    ch.series.append(s1)
+    ch.x_axis.scaling.min, ch.x_axis.scaling.max, ch.x_axis.majorUnit = 588, 616, 2
+    ch.y_axis.scaling.min, ch.y_axis.scaling.max, ch.y_axis.majorUnit = 0, 350, 50
+    return ch
+
+
+workbook(os.path.join(HERE, "金属のヤング率の測定_データとグラフ.xlsx"))

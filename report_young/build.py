@@ -36,16 +36,16 @@ E_REF, RHO, M_MODE = 1.298e11, 8.93e3, 4.730
 # ================================================================ データ
 w1 = openpyxl.load_workbook(os.path.join(HERE, "data", "young_1.xlsx"), data_only=True)   # 共振法（a, l あり）
 w2 = openpyxl.load_workbook(os.path.join(HERE, "data", "young_2.xlsx"), data_only=True)   # たわみ法（d, b あり）
-t2, r1 = w2["たわみ法"], w1["共振法"]
+t1, t2, r1 = w1["たわみ法"], w2["たわみ法"], w1["共振法"]   # t1：自分たちの班，t2：厚さ・幅の補完用
 col = lambda w, c, a, b: [w[f"{c}{r}"].value for r in range(a, b + 1)]  # noqa: E731
 
 # たわみ法
 Dd = col(t2, "C", 5, 9)              # 厚さ d [mm]
 Db = col(t2, "D", 5, 9)              # 幅 b [mm]
-D_, A_, L_ = t2["I3"].value, t2["I4"].value, t2["I5"].value   # [m]
-KG = col(t2, "G", 9, 14)
-XUP = col(t2, "H", 9, 14)
-XDN = col(t2, "I", 9, 14)
+D_, A_, L_ = (t1[c].value / 100 for c in ("I3", "I4", "I5"))   # 記録は cm → m
+KG = col(t1, "G", 9, 14)
+XUP = col(t1, "H", 9, 14)
+XDN = col(t1, "I", 9, 14)
 XAV = [(u + d) / 2 for u, d in zip(XUP, XDN)]
 d_m, b_m = np.mean(Dd), np.mean(Db)
 DIFF = [abs(XAV[i + 3] - XAV[i]) for i in range(3)]
@@ -115,7 +115,7 @@ def ch_load():
     ch.series.append(s1)
     ch.series.append(s2)
     ch.x_axis.scaling.min, ch.x_axis.scaling.max, ch.x_axis.majorUnit = 0, 1.0, 0.2
-    ch.y_axis.scaling.min, ch.y_axis.scaling.max, ch.y_axis.majorUnit = 70, 105, 5
+    ch.y_axis.scaling.min, ch.y_axis.scaling.max, ch.y_axis.majorUnit = 10, 50, 5
     return C.native(ws, ch, "F2")
 
 
@@ -244,7 +244,8 @@ heading("5．実験結果")
 heading("A．たわみ法", 2)
 heading("①　試料の厚さと幅", 3)
 tA1 = nxt("tab")
-body(f"試料の厚さ *d* と幅 *b* の測定結果を表{tA1}に示す．")
+body(f"試料の厚さ *d* と幅 *b* の測定結果を表{tA1}に示す．本班の記録には厚さと幅が残っていなかったため，同じ実験を"
+     f"行った班の測定値を用いた．")
 table("試料棒の厚さと幅", tA1, ["番号", "厚さ *d* [mm]", "幅 *b* [mm]"],
       [[str(i + 1), f"{d:.3f}", f"{b:.3f}"] for i, (d, b) in enumerate(zip(Dd, Db))] +
       [["平均", f"{d_m:.3f}", f"{b_m:.3f}"]], [24, 40, 40])
@@ -265,16 +266,22 @@ heading("④　荷重と尺度の読みの関係", 3)
 fA4 = nxt("fig")
 body(f"分銅の質量と尺度の読みの関係を図{fA4}に示す．荷重増加を×印，荷重減少を黒丸で表した（同じ位置に重なっても両方が見えるように，形と大きさを変えた）．")
 C.chart_figure(ch_load(), "分銅の質量と尺度の読みの関係", fA4, 120)
-body(f"図{fA4}より，尺度の読みは分銅の質量に比例して増え，荷重増加と荷重減少の点はほぼ重なった（差は最大 0.2 mm）．"
-     f"最小二乗法で直線を当てはめると，傾きは{kfit:.2f} mm/kg，決定係数は R²＝{R2_T:.4f} であり，荷重とたわみの"
-     f"比例関係がよく成り立っている．荷重を取り除くと元の読みに戻ったことから，試料は弾性の範囲で変形しており，"
-     f"増加と減少の平均を用いてよいことがわかる．")
+STEPS = [XAV[i + 1] - XAV[i] for i in range(5)]
+body(f"図{fA4}より，尺度の読みは分銅の質量が増えるにつれてほぼ一定の割合で{'増え' if kfit > 0 else '減り'}，"
+     f"荷重増加と荷重減少の点はほぼ重なった（差は最大{max(abs(u - d) for u, d in zip(XUP, XDN)):.1f} mm）．"
+     f"最小二乗法で直線を当てはめると，傾きは{kfit:.1f} mm/kg，決定係数は R²＝{R2_T:.4f} であり，荷重とたわみの間には"
+     f"おおむね比例関係が成り立っている．荷重を取り除くと元の読みに戻ったことから，試料は弾性の範囲で変形しており，"
+     f"増加と減少の平均を用いてよいことがわかる．ただし，0.2 kg ごとの読みの変化は"
+     f"{min(abs(v) for v in STEPS):.1f}〜{max(abs(v) for v in STEPS):.1f} mm とばらつきがあり，特に 0.8 kg から 1.0 kg の"
+     f"変化（{abs(STEPS[-1]):.1f} mm）が小さかった．")
 heading("⑤　ヤング率の計算", 3)
 tA4 = nxt("tab")
 body(f"荷重 0.6 kg ごとの尺度の変化を表{tA4}に示す．")
 table("荷重 0.6 kg ごとの尺度の変化", tA4, ["組", "変化 [mm]"],
       [["|(4)－(1)|", f"{DIFF[0]:.2f}"], ["|(5)－(2)|", f"{DIFF[1]:.2f}"], ["|(6)－(3)|", f"{DIFF[2]:.2f}"],
        ["平均 *x*", f"{x_m:.2f}"]], [40, 35])
+body(f"表{tA4}の3つの値のうち |(6)－(3)| は他の2つより小さく，これは上で述べた 1.0 kg 付近の読みの変化が小さかった"
+     f"ことによる．")
 body(f"*d*＝{d_m:.3f} mm，*b*＝{b_m:.3f} mm，*a*＝{A_:.3f} m，*D*＝{D_:.3f} m，*l*＝{L_:.3f} m，"
      f"*x*＝{x_m:.2f} mm，*P*＝0.6×9.8 N を式({eA5})に代入すると")
 eq(rf"E=\dfrac{{3\times(2\times{D_:.3f}+{A_:.3f})\times{L_:.3f}^2\times(0.6\times9.8)}}"
@@ -284,6 +291,12 @@ body(f"となった．理科年表の銅の値 1.298×10¹¹ N/m² に対する�
      f"また，1 kgw＝9.8 N，1 m²＝10⁶ mm² より，kgw/mm² に換算すると")
 eq(rf"E=\dfrac{{{C.tsci(E_T)}}}{{9.8\times10^6}}\simeq{C.tsci(E_T_kgw)}\ \text{{kgw/mm}}^2", numbered=False)
 body("となる．")
+body(f"たわみ法の値は文献値より約{abs(E_T - E_REF) / E_REF * 100:.0f} %小さかった．式({eA5})では *E* が *d*³ と *x* に反比例する"
+     f"ので，これらの誤差が大きく効く．第一に，厚さ *d* は同じ実験を行った班の測定値を用いたため，本班の試料の厚さと"
+     f"わずかでも違えば，その3倍の割合で *E* がずれる（*d* が 1 %違うと *E* は約 3 %違う）．第二に，*x* は 0.6 kg ごとの"
+     f"変化3つの平均であるが，その値は{min(DIFF):.1f}〜{max(DIFF):.1f} mm とばらついており，*x* が大きく読まれると *E* は"
+     f"小さくなる．第三に，*D* は 0 kg のときの尺度の目盛までの距離として巻尺で1回だけ測っており，鏡の位置や目盛の読み"
+     f"位置のずれも誤差になる．")
 
 heading("B．共振法", 2)
 heading("①　試料の厚さと長さ", 3)
@@ -441,11 +454,11 @@ item("・医療や電子部品：骨のヤング率（約 2×10¹⁰ Pa）に近
      "スマートフォンの加速度センサ（MEMS）では，シリコンの微小な梁のたわみや共振から加速度を測っている．", left=0)
 
 heading("7．まとめ")
-body(f"たわみ法（König の方法）と共振法で銅のヤング率を測定した．たわみ法では荷重と尺度の読みがよく比例し"
+body(f"たわみ法（König の方法）と共振法で銅のヤング率を測定した．たわみ法では荷重と尺度の読みがおおむね比例し"
      f"（R²＝{R2_T:.4f}），*E*＝{C.sci(E_T)} N/m²（{C.sci(E_T_kgw)} kgw/mm²）を得た．共振法では共振周波数 "
      f"{FR:.1f} Hz から *E*＝{C.sci(E_R)} N/m² を得た．理科年表の値 1.298×10¹¹ N/m² に対する相対誤差は，たわみ法で"
-     f"{abs(E_T - E_REF) / E_REF * 100:.1f} %，共振法で{abs(E_R - E_REF) / E_REF * 100:.1f} %であり，どちらの方法でも"
-     f"文献値に近い値が得られた．共振法の相対誤差の見積もりから，*E* の有効数字は3桁であることがわかった．また，共振曲線の"
+     f"{abs(E_T - E_REF) / E_REF * 100:.1f} %，共振法で{abs(E_R - E_REF) / E_REF * 100:.1f} %であった．共振法は文献値に"
+     f"近い値が得られたが，たわみ法は厚さ *d*（3乗で効く）や尺度の変化 *x* の誤差の影響を受けやすく，差が大きくなった．共振法の相対誤差の見積もりから，*E* の有効数字は3桁であることがわかった．また，共振曲線の"
      f"半値幅から *Q*≒{Q:.0f}，内部摩擦 *δ*≒{C.sci(DELTA, 2)} を求めた．考察では，ポアソン比と体積変化の関係や"
      f"弾性率どうしの関係を確かめ，ヤング率が身近な構造物や製品の設計に使われていることを調べた．")
 
@@ -542,7 +555,7 @@ def ch_load_ws(ws):
     ch.series.append(s1)
     ch.series.append(s2)
     ch.x_axis.scaling.min, ch.x_axis.scaling.max, ch.x_axis.majorUnit = 0, 1.0, 0.2
-    ch.y_axis.scaling.min, ch.y_axis.scaling.max, ch.y_axis.majorUnit = 70, 105, 5
+    ch.y_axis.scaling.min, ch.y_axis.scaling.max, ch.y_axis.majorUnit = 10, 50, 5
     return ch
 
 

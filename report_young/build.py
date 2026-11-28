@@ -44,8 +44,10 @@ Dd = col(t2, "C", 5, 9)              # 厚さ d [mm]
 Db = col(t2, "D", 5, 9)              # 幅 b [mm]
 D_, A_, L_ = (t1[c].value / 100 for c in ("I3", "I4", "I5"))   # 記録は cm → m
 KG = col(t1, "G", 9, 14)
-XUP = col(t1, "H", 9, 14)
-XDN = col(t1, "I", 9, 14)
+# 記録の順序が逆（1.0 kg 側から書いていた）だったため，荷重の小さい順に並べ直す．
+# 時間の順序も逆になるので，記録上の「減少」が実際の荷重増加，「増加」が実際の荷重減少にあたる．
+XUP = col(t1, "I", 9, 14)[::-1]
+XDN = col(t1, "H", 9, 14)[::-1]
 XAV = [(u + d) / 2 for u, d in zip(XUP, XDN)]
 d_m, b_m = np.mean(Dd), np.mean(Db)
 DIFF = [abs(XAV[i + 3] - XAV[i]) for i in range(3)]
@@ -267,21 +269,25 @@ fA4 = nxt("fig")
 body(f"分銅の質量と尺度の読みの関係を図{fA4}に示す．荷重増加を×印，荷重減少を黒丸で表した（同じ位置に重なっても両方が見えるように，形と大きさを変えた）．")
 C.chart_figure(ch_load(), "分銅の質量と尺度の読みの関係", fA4, 120)
 STEPS = [XAV[i + 1] - XAV[i] for i in range(5)]
+i_s = int(np.argmin([abs(v) for v in STEPS]))
 body(f"図{fA4}より，尺度の読みは分銅の質量が増えるにつれてほぼ一定の割合で{'増え' if kfit > 0 else '減り'}，"
      f"荷重増加と荷重減少の点はほぼ重なった（差は最大{max(abs(u - d) for u, d in zip(XUP, XDN)):.1f} mm）．"
      f"最小二乗法で直線を当てはめると，傾きは{kfit:.1f} mm/kg，決定係数は R²＝{R2_T:.4f} であり，荷重とたわみの間には"
      f"おおむね比例関係が成り立っている．荷重を取り除くと元の読みに戻ったことから，試料は弾性の範囲で変形しており，"
      f"増加と減少の平均を用いてよいことがわかる．ただし，0.2 kg ごとの読みの変化は"
-     f"{min(abs(v) for v in STEPS):.1f}〜{max(abs(v) for v in STEPS):.1f} mm とばらつきがあり，特に 0.8 kg から 1.0 kg の"
-     f"変化（{abs(STEPS[-1]):.1f} mm）が小さかった．")
+     f"{min(abs(v) for v in STEPS):.1f}〜{max(abs(v) for v in STEPS):.1f} mm とばらつきがあり，特に"
+     f" {KG[i_s]:.1f} kg から {KG[i_s + 1]:.1f} kg の変化（{abs(STEPS[i_s]):.1f} mm）が小さかった．"
+     + ("荷重をかけ始めたときは，分銅受台のフックや試料と支点の接触がなじむまでの間，たわみが小さく現れたと考えられる．"
+        if i_s == 0 else ""))
 heading("⑤　ヤング率の計算", 3)
 tA4 = nxt("tab")
 body(f"荷重 0.6 kg ごとの尺度の変化を表{tA4}に示す．")
 table("荷重 0.6 kg ごとの尺度の変化", tA4, ["組", "変化 [mm]"],
       [["|(4)－(1)|", f"{DIFF[0]:.2f}"], ["|(5)－(2)|", f"{DIFF[1]:.2f}"], ["|(6)－(3)|", f"{DIFF[2]:.2f}"],
        ["平均 *x*", f"{x_m:.2f}"]], [40, 35])
-body(f"表{tA4}の3つの値のうち |(6)－(3)| は他の2つより小さく，これは上で述べた 1.0 kg 付近の読みの変化が小さかった"
-     f"ことによる．")
+j_s = int(np.argmin(DIFF))
+body(f"表{tA4}の3つの値のうち |({j_s + 4})－({j_s + 1})| は他の2つより小さく，これは上で述べた"
+     f" {KG[i_s]:.1f}〜{KG[i_s + 1]:.1f} kg の読みの変化が小さかったことによる．")
 body(f"*d*＝{d_m:.3f} mm，*b*＝{b_m:.3f} mm，*a*＝{A_:.3f} m，*D*＝{D_:.3f} m，*l*＝{L_:.3f} m，"
      f"*x*＝{x_m:.2f} mm，*P*＝0.6×9.8 N を式({eA5})に代入すると")
 eq(rf"E=\dfrac{{3\times(2\times{D_:.3f}+{A_:.3f})\times{L_:.3f}^2\times(0.6\times9.8)}}"
